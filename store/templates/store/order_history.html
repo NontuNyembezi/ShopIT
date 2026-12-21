@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}My Orders | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="order-history-page">
+
+    <h1>My Order History</h1>
+
+    <p class="order-history-intro">
+        View your previous purchases and order details.
+    </p>
+
+    <a href="{% url 'home' %}" class="back-link">
+        &larr; Return to Homepage
+    </a>
+
+    {% if orders %}
+
+        <div class="order-list">
+
+            {% for order in orders %}
+
+                <div class="card order-card">
+
+                    <div class="order-card-header">
+                        <h2>Order #{{ order.id }}</h2>
+
+                        <span class="order-status">
+                            {{ order.get_status_display }}
+                        </span>
+                    </div>
+
+                    <div class="order-card-details">
+
+                        <p>
+                            <strong>Date:</strong>
+                            {{ order.created_at|date:"d M Y, H:i" }}
+                        </p>
+
+                        <p>
+                            <strong>Total:</strong>
+                            <span class="order-total">
+                                R{{ order.total_amount }}
+                            </span>
+                        </p>
+
+                    </div>
+
+                    <a href="{% url 'order_detail' order.id %}"
+                       class="button">
+                        View Order Details
+                    </a>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <div class="card empty-orders">
+            <h2>You have not placed any orders yet.</h2>
+            <p>Your purchases will appear here once you place an order.</p>
+
+            <a href="{% url 'home' %}" class="button">
+                Explore ShopIT
+            </a>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

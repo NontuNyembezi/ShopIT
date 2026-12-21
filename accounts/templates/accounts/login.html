@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Log In | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="auth-page">
+
+    <div class="auth-heading">
+        <h1>Log in to ShopIT</h1>
+        <p>Welcome back! Log in to continue shopping.</p>
+    </div>
+
+    <div class="card auth-card">
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {{ form.as_p }}
+
+            <button type="submit" class="auth-submit-button">
+                Log In
+            </button>
+        </form>
+
+        <div class="auth-switch">
+
+            <p>
+                <a href="{% url 'password_reset' %}">
+                    Forgot your password?
+                </a>
+            </p>
+
+            <p>
+                Don't have an account?
+                <a href="{% url 'register' %}">Register</a>
+            </p>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

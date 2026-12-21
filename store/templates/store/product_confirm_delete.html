@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Product | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="form-page">
+
+    <div class="card delete-confirmation-card">
+
+        <div class="delete-warning-icon">!</div>
+
+        <h1>Delete Product</h1>
+
+        <p>
+            Are you sure you want to delete
+            <strong>{{ product.name }}</strong>?
+        </p>
+
+        <p class="delete-warning-message">
+            This action cannot be undone.
+        </p>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <div class="form-actions">
+
+                <button type="submit" class="confirm-delete-button">
+                    Confirm Delete
+                </button>
+
+                <a href="{% url 'vendor_dashboard' %}"
+                   class="button secondary-button">
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

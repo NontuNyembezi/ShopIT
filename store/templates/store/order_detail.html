@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Order #{{ order.id }} | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="order-detail-page">
+
+    <div class="order-detail-heading">
+        <h1>Order #{{ order.id }}</h1>
+
+        <span class="order-status">
+            {{ order.get_status_display }}
+        </span>
+    </div>
+
+    <div class="card order-information">
+
+        <div>
+            <span class="order-info-label">Order Date</span>
+            <p>{{ order.created_at|date:"d M Y, H:i" }}</p>
+        </div>
+
+        <div>
+            <span class="order-info-label">Order Reference</span>
+            <p>#{{ order.id }}</p>
+        </div>
+
+    </div>
+
+    <section class="purchased-products">
+
+        <h2>Products Purchased</h2>
+
+        {% for item in order.items.all %}
+
+            <div class="card purchased-item">
+
+                <div class="purchased-item-info">
+                    <h3>{{ item.product_name }}</h3>
+
+                    <p>Unit price: R{{ item.unit_price }}</p>
+
+                    <p>Quantity: {{ item.quantity }}</p>
+                </div>
+
+                <strong class="purchased-subtotal">
+                    R{{ item.subtotal }}
+                </strong>
+
+            </div>
+
+        {% empty %}
+
+            <p>No products were recorded for this order.</p>
+
+        {% endfor %}
+
+    </section>
+
+    <div class="card order-detail-total">
+        <span>Order Total</span>
+        <strong>R{{ order.total_amount }}</strong>
+    </div>
+
+    <div class="order-detail-links">
+
+        <a href="{% url 'order_history' %}" class="button secondary-button">
+            Back to Order History
+        </a>
+
+        <a href="{% url 'home' %}" class="button">
+            Continue Shopping
+        </a>
+
+    </div>
+
+</div>
+
+{% endblock %}

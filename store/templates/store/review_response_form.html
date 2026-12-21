@@ -1,0 +1,57 @@
+
+{% extends "base.html" %}
+
+{% block title %}Respond to Review | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="form-page">
+
+    <div class="form-heading">
+        <h1>Respond to Customer Review</h1>
+        <p>Engage with your customers by responding to their feedback.</p>
+    </div>
+
+    <div class="card customer-review-preview">
+
+        <h2>Customer Review</h2>
+
+        <div class="response-review-rating">
+            {{ review.rating }}/5
+        </div>
+
+        <p>{{ review.comment }}</p>
+
+    </div>
+
+    <div class="card form-card vendor-response-form">
+
+        <h2>Your Response</h2>
+
+        <p class="response-instructions">
+            Write a helpful and professional response to the customer.
+        </p>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {{ form.as_p }}
+
+            <div class="form-actions">
+
+                <button type="submit">Save Response</button>
+
+                <a href="{% url 'product_detail' review.product.id %}"
+                   class="button secondary-button">
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

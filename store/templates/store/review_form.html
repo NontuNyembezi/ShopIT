@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Review Product | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="form-page">
+
+    <div class="form-heading">
+        <h1>Review {{ product.name }}</h1>
+        <p>Share your experience with this product to help other customers.</p>
+    </div>
+
+    <div class="card form-card">
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {{ form.as_p }}
+
+            <div class="form-actions">
+                <button type="submit">Submit Review</button>
+
+                <a href="{% url 'product_detail' product.id %}"
+                   class="button secondary-button">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

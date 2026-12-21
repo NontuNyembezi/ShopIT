@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}ShopIT | Online Marketplace{% endblock %}
+
+{% block content %}
+
+<section class="welcome-section">
+
+    {% if user.is_authenticated %}
+        <h1>Welcome to ShopIT, {{ user.first_name }}!</h1>
+        <p>Discover products from independent stores and vendors.</p>
+    {% else %}
+        <h1>Welcome to ShopIT</h1>
+        <p>Discover unique products from independent stores.</p>
+
+        <a href="{% url 'register' %}" class="button">
+            Get Started
+        </a>
+    {% endif %}
+
+</section>
+
+{% if is_vendor %}
+
+    <section class="workspace-section card">
+        <h2>Your Workspace</h2>
+
+        {% if workspace_mode == "buyer" %}
+
+            <p>You are currently shopping in Buyer Mode.</p>
+
+            <form method="POST" action="{% url 'switch_mode' %}">
+                {% csrf_token %}
+                <input type="hidden" name="mode" value="vendor">
+                <button type="submit">Switch to Vendor Mode</button>
+            </form>
+
+        {% else %}
+
+            <p>You are currently in Vendor Mode.</p>
+
+            <form method="POST" action="{% url 'switch_mode' %}">
+                {% csrf_token %}
+                <input type="hidden" name="mode" value="buyer">
+                <button type="submit">Switch to Buyer Mode</button>
+            </form>
+
+            <a href="{% url 'vendor_dashboard' %}" class="button">
+                Open Vendor Dashboard
+            </a>
+
+        {% endif %}
+    </section>
+
+{% elif user.is_authenticated %}
+
+    <section class="workspace-section card">
+        <h2>Start Selling on ShopIT</h2>
+        <p>Create your own store and start listing products.</p>
+
+        <form method="POST" action="{% url 'become_vendor' %}">
+            {% csrf_token %}
+            <button type="submit">Become a Vendor</button>
+        </form>
+    </section>
+
+{% endif %}
+
+<section class="store-section">
+
+    <h2>Explore Our Stores</h2>
+    <p>Browse our marketplace and discover something new.</p>
+
+    <div class="store-grid">
+
+        {% for store in stores %}
+
+            <div class="card store-card">
+
+                <h3>{{ store.name }}</h3>
+
+                <p>{{ store.description }}</p>
+
+                <a href="{% url 'store_detail' store.id %}"
+                   class="button">
+                    Visit Store
+                </a>
+
+            </div>
+
+        {% empty %}
+
+            <p>No stores are available yet.</p>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+{% endblock %}

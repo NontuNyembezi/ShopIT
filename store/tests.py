@@ -1,0 +1,643 @@
+from django.test import TestCase
+from django.urls import reverse
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from .models import (
+    Store,
+    Product,
+    Order,
+    OrderItem,
+    Review,
+    ReviewResponse,
+)
+
+
+User = get_user_model()
+
+
+class StoreAndProductPermissionTests(TestCase):
+
+    def setUp(self):
+        # Create two separate vendors.
+        self.vendor = User.objects.create_user(
+            username="vendor1",
+            email="vendor1@example.com",
+            password="SecureTestPassword!482"
+        )
+
+        self.other_vendor = User.objects.create_user(
+            username="vendor2",
+            email="vendor2@example.com",
+            password="SecureTestPassword!482"
+        )
+
+        # Create the Vendors group and assign both users.
+        self.vendor_group, created = Group.objects.get_or_create(
+            name="Vendors"
+        )
+
+        self.vendor.groups.add(self.vendor_group)
+        self.other_vendor.groups.add(self.vendor_group)
+
+        # Create a buyer who is not a vendor.
+        self.buyer = User.objects.create_user(
+            username="buyer",
+            email="buyer@example.com",
+            password="SecureTestPassword!482"
+        )
+
+        # Give each vendor their own store.
+        self.store = Store.objects.create(
+            owner=self.vendor,
+            name="Vendor One Store",
+            description="The first vendor's store."
+        )
+
+        self.other_store = Store.objects.create(
+            owner=self.other_vendor,
+            name="Vendor Two Store",
+            description="The second vendor's store."
+        )
+
+        # Create a product belonging to the first vendor.
+        self.product = Product.objects.create(
+            store=self.store,
+            name="Test Product",
+            description="A test product.",
+            price="100.00"
+        )
+
+        # Create a product belonging to the second vendor.
+        self.other_product = Product.objects.create(
+            store=self.other_store,
+            name="Other Product",
+            description="Another test product.",
+            price="200.00"
+        )
+
+    def test_buyer_cannot_access_vendor_dashboard(self):
+        self.client.force_login(self.buyer)
+
+        response = self.client.get(
+            reverse("vendor_dashboard")
+        )
+
+        self.assertRedirects(response, reverse("home"))
+
+    def test_vendor_dashboard_only_shows_own_stores(self):
+        self.client.force_login(self.vendor)
+
+        response = self.client.get(
+            reverse("vendor_dashboard")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Vendor One Store")
+        self.assertNotContains(response, "Vendor Two Store")
+
+    def test_vendor_can_create_store(self):
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("create_store"),
+            {
+                "name": "New Test Store",
+                "description": "A newly created store."
+            }
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("vendor_dashboard")
+        )
+
+        new_store = Store.objects.get(name="New Test Store")
+
+        self.assertEqual(new_store.owner, self.vendor)
+
+    def test_buyer_cannot_create_store(self):
+        self.client.force_login(self.buyer)
+
+        response = self.client.post(
+            reverse("create_store"),
+            {
+                "name": "Unauthorized Store",
+                "description": "This should not be created."
+            }
+        )
+
+        self.assertRedirects(response, reverse("home"))
+
+        self.assertFalse(
+            Store.objects.filter(name="Unauthorized Store").exists()
+        )
+
+    def test_vendor_can_edit_own_store(self):
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("edit_store", args=[self.store.id]),
+            {
+                "name": "Updated Store Name",
+                "description": "Updated description."
+            }
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("vendor_dashboard")
+        )
+
+        self.store.refresh_from_db()
+
+        self.assertEqual(self.store.name, "Updated Store Name")
+
+    def test_vendor_cannot_edit_another_vendors_store(self):
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("edit_store", args=[self.other_store.id]),
+            {
+                "name": "Unauthorized Change",
+                "description": "This should not be saved."
+            }
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.other_store.refresh_from_db()
+
+        self.assertEqual(
+            self.other_store.name,
+            "Vendor Two Store"
+        )
+
+    def test_vendor_can_create_product_in_own_store(self):
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("create_product", args=[self.store.id]),
+            {
+                "name": "New Product",
+                "description": "A newly created product.",
+                "price": "150.00",
+                "is_active": "on"
+            }
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("vendor_dashboard")
+        )
+
+        new_product = Product.objects.get(name="New Product")
+
+        self.assertEqual(new_product.store, self.store)
+
+    def test_vendor_cannot_create_product_in_another_vendors_store(self):
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("create_product", args=[self.other_store.id]),
+            {
+                "name": "Unauthorized Product",
+                "description": "This should not be created.",
+                "price": "150.00",
+                "is_active": "on"
+            }
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.assertFalse(
+            Product.objects.filter(
+                name="Unauthorized Product"
+            ).exists()
+        )
+
+    def test_vendor_cannot_edit_another_vendors_product(self):
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("edit_product", args=[self.other_product.id]),
+            {
+                "name": "Unauthorized Product Edit",
+                "description": "This should not be saved.",
+                "price": "250.00",
+                "is_active": "on"
+            }
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.other_product.refresh_from_db()
+
+        self.assertEqual(
+            self.other_product.name,
+            "Other Product"
+        )
+
+    def test_vendor_cannot_delete_another_vendors_product(self):
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("delete_product", args=[self.other_product.id])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.assertTrue(
+            Product.objects.filter(
+                id=self.other_product.id
+            ).exists()
+        )
+
+
+class CartAndCheckoutTests(TestCase):
+
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="cartbuyer",
+            email="cartbuyer@example.com",
+            password="SecureTestPassword!482"
+        )
+
+        self.store = Store.objects.create(
+            owner=self.customer,
+            name="Test Store",
+            description="A store for cart tests."
+        )
+
+        self.product = Product.objects.create(
+            store=self.store,
+            name="Test Cake",
+            description="A chocolate cake.",
+            price="125.00"
+        )
+
+    def test_customer_can_add_product_to_cart(self):
+        response = self.client.post(
+            reverse("add_to_cart", args=[self.product.id])
+        )
+
+        self.assertRedirects(response, reverse("cart_detail"))
+
+        cart = self.client.session["cart"]
+
+        self.assertEqual(cart[str(self.product.id)], 1)
+
+    def test_adding_product_twice_increases_quantity(self):
+        self.client.post(
+            reverse("add_to_cart", args=[self.product.id])
+        )
+
+        self.client.post(
+            reverse("add_to_cart", args=[self.product.id])
+        )
+
+        cart = self.client.session["cart"]
+
+        self.assertEqual(cart[str(self.product.id)], 2)
+
+    def test_customer_can_update_cart_quantity(self):
+        self.client.post(
+            reverse("add_to_cart", args=[self.product.id])
+        )
+
+        response = self.client.post(
+            reverse("update_cart", args=[self.product.id]),
+            {"quantity": "3"}
+        )
+
+        self.assertRedirects(response, reverse("cart_detail"))
+
+        cart = self.client.session["cart"]
+
+        self.assertEqual(cart[str(self.product.id)], 3)
+
+    def test_invalid_quantity_does_not_update_cart(self):
+        self.client.post(
+            reverse("add_to_cart", args=[self.product.id])
+        )
+
+        self.client.post(
+            reverse("update_cart", args=[self.product.id]),
+            {"quantity": "0"}
+        )
+
+        cart = self.client.session["cart"]
+
+        self.assertEqual(cart[str(self.product.id)], 1)
+
+    def test_customer_can_remove_product_from_cart(self):
+        self.client.post(
+            reverse("add_to_cart", args=[self.product.id])
+        )
+
+        response = self.client.post(
+            reverse("remove_from_cart", args=[self.product.id])
+        )
+
+        self.assertRedirects(response, reverse("cart_detail"))
+
+        cart = self.client.session["cart"]
+
+        self.assertNotIn(str(self.product.id), cart)
+
+    def test_checkout_creates_order_and_order_item(self):
+        self.client.force_login(self.customer)
+
+        session = self.client.session
+        session["cart"] = {
+            str(self.product.id): 2
+        }
+        session.save()
+
+        response = self.client.post(reverse("checkout"))
+
+        order = Order.objects.get(customer=self.customer)
+
+        self.assertRedirects(
+            response,
+            reverse("order_success", args=[order.id])
+        )
+
+        self.assertEqual(order.total_amount, 250.00)
+        self.assertEqual(order.status, Order.Status.PENDING)
+
+        order_item = OrderItem.objects.get(order=order)
+
+        self.assertEqual(order_item.product, self.product)
+        self.assertEqual(order_item.product_name, "Test Cake")
+        self.assertEqual(order_item.unit_price, 125.00)
+        self.assertEqual(order_item.quantity, 2)
+        self.assertEqual(order_item.subtotal, 250.00)
+
+    def test_successful_checkout_clears_cart(self):
+        self.client.force_login(self.customer)
+
+        session = self.client.session
+        session["cart"] = {
+            str(self.product.id): 1
+        }
+        session.save()
+
+        self.client.post(reverse("checkout"))
+
+        cart = self.client.session["cart"]
+
+        self.assertEqual(cart, {})
+
+    def test_unauthenticated_customer_cannot_checkout(self):
+        session = self.client.session
+        session["cart"] = {
+            str(self.product.id): 1
+        }
+        session.save()
+
+        response = self.client.get(reverse("checkout"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+
+
+class ReviewAndResponseTests(TestCase):
+
+    def setUp(self):
+        self.buyer = User.objects.create_user(
+            username="reviewbuyer",
+            email="reviewbuyer@example.com",
+            password="SecureTestPassword!482"
+        )
+
+        self.vendor = User.objects.create_user(
+            username="reviewvendor",
+            email="reviewvendor@example.com",
+            password="SecureTestPassword!482"
+        )
+
+        self.other_vendor = User.objects.create_user(
+            username="otherreviewvendor",
+            email="otherreviewvendor@example.com",
+            password="SecureTestPassword!482"
+        )
+
+        self.vendor_group, created = Group.objects.get_or_create(
+            name="Vendors"
+        )
+
+        self.vendor.groups.add(self.vendor_group)
+        self.other_vendor.groups.add(self.vendor_group)
+
+        self.store = Store.objects.create(
+            owner=self.vendor,
+            name="Review Test Store",
+            description="A store for review tests."
+        )
+
+        self.other_store = Store.objects.create(
+            owner=self.other_vendor,
+            name="Other Review Store",
+            description="Another store for review tests."
+        )
+
+        self.product = Product.objects.create(
+            store=self.store,
+            name="Review Cake",
+            description="A cake for review tests.",
+            price="150.00"
+        )
+
+        self.other_product = Product.objects.create(
+            store=self.other_store,
+            name="Other Review Cake",
+            description="Another cake.",
+            price="200.00"
+        )
+
+    def test_customer_can_submit_review(self):
+        self.client.force_login(self.buyer)
+
+        response = self.client.post(
+            reverse("add_review", args=[self.product.id]),
+            {
+                "rating": 5,
+                "comment": "Excellent product!"
+            }
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("product_detail", args=[self.product.id])
+        )
+
+        review = Review.objects.get(
+            customer=self.buyer,
+            product=self.product
+        )
+
+        self.assertEqual(review.rating, 5)
+        self.assertEqual(review.comment, "Excellent product!")
+        self.assertFalse(review.is_verified)
+
+    def test_review_is_verified_after_completed_purchase(self):
+        order = Order.objects.create(
+            customer=self.buyer,
+            status=Order.Status.COMPLETED,
+            total_amount="150.00"
+        )
+
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=1
+        )
+
+        self.client.force_login(self.buyer)
+
+        self.client.post(
+            reverse("add_review", args=[self.product.id]),
+            {
+                "rating": 5,
+                "comment": "Purchased and enjoyed it!"
+            }
+        )
+
+        review = Review.objects.get(
+            customer=self.buyer,
+            product=self.product
+        )
+
+        self.assertTrue(review.is_verified)
+
+    def test_customer_cannot_set_verified_status_manually(self):
+        self.client.force_login(self.buyer)
+
+        self.client.post(
+            reverse("add_review", args=[self.product.id]),
+            {
+                "rating": 4,
+                "comment": "Good product.",
+                "is_verified": True
+            }
+        )
+
+        review = Review.objects.get(
+            customer=self.buyer,
+            product=self.product
+        )
+
+        self.assertFalse(review.is_verified)
+
+    def test_vendor_can_respond_to_own_product_review(self):
+        review = Review.objects.create(
+            customer=self.buyer,
+            product=self.product,
+            rating=5,
+            comment="Excellent product."
+        )
+
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("respond_to_review", args=[review.id]),
+            {
+                "response": "Thank you for your feedback!"
+            }
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("product_detail", args=[self.product.id])
+        )
+
+        vendor_response = ReviewResponse.objects.get(review=review)
+
+        self.assertEqual(vendor_response.vendor, self.vendor)
+        self.assertEqual(
+            vendor_response.response,
+            "Thank you for your feedback!"
+        )
+
+    def test_vendor_cannot_respond_to_another_vendors_review(self):
+        review = Review.objects.create(
+            customer=self.buyer,
+            product=self.other_product,
+            rating=4,
+            comment="Another vendor's product."
+        )
+
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("respond_to_review", args=[review.id]),
+            {
+                "response": "Unauthorized response."
+            }
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.assertFalse(
+            ReviewResponse.objects.filter(review=review).exists()
+        )
+
+    def test_buyer_cannot_respond_to_review(self):
+        review = Review.objects.create(
+            customer=self.buyer,
+            product=self.product,
+            rating=5,
+            comment="A customer review."
+        )
+
+        self.client.force_login(self.buyer)
+
+        response = self.client.post(
+            reverse("respond_to_review", args=[review.id]),
+            {
+                "response": "Unauthorized response."
+            }
+        )
+
+        self.assertRedirects(response, reverse("home"))
+
+        self.assertFalse(
+            ReviewResponse.objects.filter(review=review).exists()
+        )
+
+    def test_vendor_can_update_existing_response(self):
+        review = Review.objects.create(
+            customer=self.buyer,
+            product=self.product,
+            rating=5,
+            comment="A customer review."
+        )
+
+        ReviewResponse.objects.create(
+            review=review,
+            vendor=self.vendor,
+            response="Original response."
+        )
+
+        self.client.force_login(self.vendor)
+
+        self.client.post(
+            reverse("respond_to_review", args=[review.id]),
+            {
+                "response": "Updated response."
+            }
+        )
+
+        vendor_response = ReviewResponse.objects.get(review=review)
+
+        self.assertEqual(
+            vendor_response.response,
+            "Updated response."
+        )
+
+        self.assertEqual(
+            ReviewResponse.objects.filter(review=review).count(),
+            1
+        )

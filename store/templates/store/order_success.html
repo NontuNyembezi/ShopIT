@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Order Successful | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="order-success-page">
+
+    <div class="card order-success-card">
+
+        <div class="success-icon">&#10003;</div>
+
+        <h1>Thank You for Your Order!</h1>
+
+        <p class="order-success-message">
+            Your order has been successfully placed.
+        </p>
+
+        <div class="order-success-details">
+
+            <h2>Order Details</h2>
+
+            <div class="order-success-row">
+                <span>Order Number</span>
+                <strong>#{{ order.id }}</strong>
+            </div>
+
+            <div class="order-success-row">
+                <span>Order Status</span>
+                <strong>{{ order.get_status_display }}</strong>
+            </div>
+
+            <div class="order-success-row order-success-total">
+                <span>Total Amount</span>
+                <strong>R{{ order.total_amount }}</strong>
+            </div>
+
+        </div>
+
+        <p class="order-email-notice">
+            A confirmation email will be sent to
+            <strong>{{ request.user.email }}</strong>.
+        </p>
+
+        <div class="order-success-actions">
+
+            <a href="{% url 'order_detail' order.id %}"
+               class="button secondary-button">
+                View Order Details
+            </a>
+
+            <a href="{% url 'home' %}" class="button">
+                Continue Shopping
+            </a>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

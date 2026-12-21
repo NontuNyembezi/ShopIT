@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Vendor Dashboard | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="vendor-dashboard">
+
+    <section class="vendor-welcome">
+        <h1>Vendor Dashboard</h1>
+        <p>Welcome to your vendor workspace.</p>
+        <a href="{% url 'home' %}" class="back-link">
+            &larr; Return to Homepage
+        </a>
+    </section>
+
+    <section class="vendor-stores-section">
+
+        <div class="vendor-section-heading">
+            <h2>My Stores</h2>
+
+            <a href="{% url 'create_store' %}" class="button">
+                + Create New Store
+            </a>
+        </div>
+
+        {% if stores %}
+
+            {% for store in stores %}
+
+                <div class="card vendor-store-card">
+
+                    <div class="vendor-store-header">
+
+                        <div>
+                            <h2>{{ store.name }}</h2>
+                            <p>{{ store.description }}</p>
+                        </div>
+
+                        <div class="vendor-store-actions">
+
+                            <a href="{% url 'edit_store' store.id %}"
+                               class="button secondary-button">
+                                Edit Store
+                            </a>
+
+                            <a href="{% url 'delete_store' store.id %}"
+                               class="button danger-button">
+                                Delete Store
+                            </a>
+
+                        </div>
+
+                    </div>
+
+                    <div class="vendor-products-heading">
+
+                        <h3>Products</h3>
+
+                        <a href="{% url 'create_product' store.id %}"
+                           class="button">
+                            + Add Product
+                        </a>
+
+                    </div>
+
+                    {% if store.products.all %}
+
+                        <div class="vendor-product-grid">
+
+                            {% for product in store.products.all %}
+
+                                <div class="card vendor-product-card">
+
+                                    {% if product.image %}
+                                        <img
+                                            src="{{ product.image.url }}"
+                                            alt="{{ product.name }}"
+                                            class="vendor-product-image"
+                                        >
+                                    {% endif %}
+
+                                    <div class="vendor-product-info">
+
+                                        <h4>{{ product.name }}</h4>
+
+                                        <p class="vendor-product-price">
+                                            R{{ product.price }}
+                                        </p>
+
+                                        <p>{{ product.description }}</p>
+
+                                        <span class="product-status
+                                            {% if product.is_active %}
+                                                active-status
+                                            {% else %}
+                                                inactive-status
+                                            {% endif %}">
+                                            {% if product.is_active %}
+                                                Active
+                                            {% else %}
+                                                Inactive
+                                            {% endif %}
+                                        </span>
+
+                                        <div class="vendor-product-actions">
+
+                                            <a href="{% url 'edit_product' product.id %}"
+                                               class="button secondary-button">
+                                                Edit
+                                            </a>
+
+                                            <a href="{% url 'delete_product' product.id %}"
+                                               class="button danger-button">
+                                                Delete
+                                            </a>
+
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+                            {% endfor %}
+
+                        </div>
+
+                    {% else %}
+
+                        <p class="no-products-message">
+                            You have not added any products to this store yet.
+                        </p>
+
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <div class="card empty-vendor-stores">
+                <h2>You have not created any stores yet.</h2>
+                <p>Create your first store to start selling on ShopIT.</p>
+
+                <a href="{% url 'create_store' %}" class="button">
+                    Create Your First Store
+                </a>
+            </div>
+
+        {% endif %}
+
+    </section>
+
+</div>
+
+{% endblock %}

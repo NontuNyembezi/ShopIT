@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Create Account | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="auth-page">
+
+    <div class="auth-heading">
+        <h1>Create a ShopIT Account</h1>
+        <p>Join ShopIT and discover products from independent stores.</p>
+    </div>
+
+    <div class="card auth-card">
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {{ form.as_p }}
+
+            <button type="submit" class="auth-submit-button">
+                Create Account
+            </button>
+        </form>
+
+        <div class="auth-switch">
+            <p>
+                Already have an account?
+                <a href="{% url 'login' %}">Log in</a>
+            </p>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

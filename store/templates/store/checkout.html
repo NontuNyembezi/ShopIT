@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Checkout | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="checkout-page">
+
+    <h1>Checkout</h1>
+    <p class="checkout-intro">
+        Review your order before placing it.
+    </p>
+
+    {% if checkout_items %}
+
+        <div class="checkout-layout">
+
+            <section class="checkout-items-section">
+
+                <h2>Order Summary</h2>
+
+                {% for item in checkout_items %}
+
+                    <div class="card checkout-item">
+
+                        <div class="checkout-item-info">
+                            <h3>{{ item.product.name }}</h3>
+
+                            <p>Quantity: {{ item.quantity }}</p>
+
+                            <p>
+                                Unit price: R{{ item.product.price }}
+                            </p>
+                        </div>
+
+                        <strong class="checkout-subtotal">
+                            R{{ item.subtotal }}
+                        </strong>
+
+                    </div>
+
+                {% endfor %}
+
+            </section>
+
+            <aside class="card checkout-summary">
+
+                <h2>Order Total</h2>
+
+                <div class="checkout-total">
+                    <span>Total</span>
+                    <strong>R{{ checkout_total }}</strong>
+                </div>
+
+                <p class="checkout-account-note">
+                    Your order will be placed using your
+                    registered ShopIT account.
+                </p>
+
+                <form method="POST">
+                    {% csrf_token %}
+
+                    <button
+                        type="submit"
+                        class="place-order-button"
+                    >
+                        Place Order
+                    </button>
+                </form>
+
+                <a href="{% url 'cart_detail' %}"
+                   class="checkout-back-link">
+                    Return to Shopping Cart
+                </a>
+
+            </aside>
+
+        </div>
+
+    {% else %}
+
+        <div class="card empty-checkout">
+            <h2>Your shopping cart is empty.</h2>
+
+            <p>Add some products before proceeding to checkout.</p>
+
+            <a href="{% url 'home' %}" class="button">
+                Browse Stores
+            </a>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

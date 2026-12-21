@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Shopping Cart | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="cart-page">
+
+    <h1>Your Shopping Cart</h1>
+
+    <a href="{% url 'home' %}" class="back-link">
+        &larr; Continue Shopping
+    </a>
+
+    {% if cart_products %}
+
+        <div class="cart-layout">
+
+            <section class="cart-items">
+
+                {% for item in cart_products %}
+
+                    <div class="card cart-item">
+
+                        <div class="cart-product-image">
+                            {% if item.product.image %}
+                                <img
+                                    src="{{ item.product.image.url }}"
+                                    alt="{{ item.product.name }}"
+                                >
+                            {% endif %}
+                        </div>
+
+                        <div class="cart-product-info">
+
+                            <h3>{{ item.product.name }}</h3>
+
+                            <p>
+                                Unit Price:
+                                R{{ item.product.price }}
+                            </p>
+
+                            <p class="cart-subtotal">
+                                Subtotal: R{{ item.subtotal }}
+                            </p>
+
+                            <form
+                                method="POST"
+                                action="{% url 'update_cart' item.product.id %}"
+                                class="cart-quantity-form"
+                            >
+                                {% csrf_token %}
+
+                                <label>Quantity:</label>
+
+                                <input
+                                    type="number"
+                                    name="quantity"
+                                    value="{{ item.quantity }}"
+                                    min="1"
+                                    max="99"
+                                    required
+                                >
+
+                                <button type="submit">
+                                    Update
+                                </button>
+                            </form>
+
+                            <form
+                                method="POST"
+                                action="{% url 'remove_from_cart' item.product.id %}"
+                                class="remove-cart-form"
+                            >
+                                {% csrf_token %}
+
+                                <button
+                                    type="submit"
+                                    class="remove-button"
+                                >
+                                    Remove Product
+                                </button>
+                            </form>
+
+                        </div>
+
+                    </div>
+
+                {% endfor %}
+
+            </section>
+
+            <aside class="cart-summary card">
+
+                <h2>Order Summary</h2>
+
+                <div class="summary-total">
+                    <span>Total</span>
+                    <strong>R{{ total }}</strong>
+                </div>
+
+                <a href="{% url 'checkout' %}" class="button checkout-button">
+                    Proceed to Checkout
+                </a>
+
+                <p class="cart-note">
+                    Your order total will be confirmed at checkout.
+                </p>
+
+            </aside>
+
+        </div>
+
+    {% else %}
+
+        <div class="empty-cart card">
+            <h2>Your shopping cart is empty.</h2>
+            <p>Explore our stores and find something you love.</p>
+
+            <a href="{% url 'home' %}" class="button">
+                Browse Stores
+            </a>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

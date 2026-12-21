@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="product-detail-page">
+
+    <a href="{% url 'store_detail' product.store.id %}" class="back-link">
+        &larr; Back to {{ product.store.name }}
+    </a>
+
+    <section class="product-detail-layout">
+
+        <div class="product-detail-image">
+            {% if product.image %}
+                <img
+                    src="{{ product.image.url }}"
+                    alt="{{ product.name }}"
+                >
+            {% else %}
+                <div class="no-product-image">
+                    No image available
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="product-detail-info">
+
+            <p class="product-store-name">
+                {{ product.store.name }}
+            </p>
+
+            <h1>{{ product.name }}</h1>
+
+            <p class="product-detail-description">
+                {{ product.description }}
+            </p>
+
+            <h2 class="product-detail-price">
+                R{{ product.price }}
+            </h2>
+
+            <form method="POST" action="{% url 'add_to_cart' product.id %}">
+                {% csrf_token %}
+                <button type="submit" class="add-to-cart-button">
+                    Add to Cart
+                </button>
+            </form>
+
+        </div>
+
+    </section>
+
+    <section class="reviews-section">
+
+        <div class="reviews-heading">
+            <h2>Customer Reviews</h2>
+
+            {% if user.is_authenticated %}
+                <a href="{% url 'add_review' product.id %}"
+                   class="button">
+                    Write a Review
+                </a>
+            {% else %}
+                <p>Please log in to write a review.</p>
+            {% endif %}
+        </div>
+
+        {% for review in reviews %}
+
+            <div class="card review-card">
+
+                <div class="review-header">
+                    <h3>{{ review.customer.first_name }}</h3>
+
+                    <span class="review-rating">
+                        {{ review.rating }}/5
+                    </span>
+                </div>
+
+                {% if review.is_verified %}
+                    <span class="verified-label">
+                        Verified Purchase
+                    </span>
+                {% endif %}
+
+                <p class="review-comment">
+                    {{ review.comment }}
+                </p>
+
+                <p class="review-date">
+                    Reviewed on:
+                    {{ review.created_at|date:"d M Y" }}
+                </p>
+
+                {% if review.response %}
+                    <div class="vendor-response">
+                        <h4>Vendor Response</h4>
+                        <p>{{ review.response.response }}</p>
+                    </div>
+                {% endif %}
+
+                {% if user.is_authenticated %}
+                    {% if user == product.store.owner %}
+                        <a href="{% url 'respond_to_review' review.id %}">
+                            {% if review.response %}
+                                Edit Response
+                            {% else %}
+                                Respond to Review
+                            {% endif %}
+                        </a>
+                    {% endif %}
+                {% endif %}
+
+            </div>
+
+        {% empty %}
+            <p>No reviews have been submitted yet.</p>
+        {% endfor %}
+
+    </section>
+
+</div>
+
+{% endblock %}

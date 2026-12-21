@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}{{ store.name }} | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="store-header">
+    <a href="{% url 'home' %}" class="back-link">
+        &larr; Back to stores
+    </a>
+
+    <h1>{{ store.name }}</h1>
+    <p>{{ store.description }}</p>
+</div>
+
+<section class="products-section">
+    <h2>Available Products</h2>
+
+    {% if products %}
+        <div class="product-grid">
+
+            {% for product in products %}
+                <div class="card product-card">
+
+                    {% if product.image %}
+                        <img
+                            src="{{ product.image.url }}"
+                            alt="{{ product.name }}"
+                            class="product-image"
+                        >
+                    {% endif %}
+
+                    <div class="product-info">
+                        <h3>
+                            <a href="{% url 'product_detail' product.id %}">
+                                {{ product.name }}
+                            </a>
+                        </h3>
+
+                        <p>{{ product.description }}</p>
+
+                        <p class="product-price">
+                            R{{ product.price }}
+                        </p>
+
+                        <a
+                            href="{% url 'product_detail' product.id %}"
+                            class="button"
+                        >
+                            View Product
+                        </a>
+                    </div>
+
+                </div>
+            {% endfor %}
+
+        </div>
+    {% else %}
+        <p>This store has no available products yet.</p>
+    {% endif %}
+</section>
+
+{% endblock %}
