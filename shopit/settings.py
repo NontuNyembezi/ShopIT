@@ -161,3 +161,8 @@ MAILERS = {
 }
 
 DEFAULT_FROM_EMAIL = "shopit@example.com"
+
+# Session security settings
+SESSION_COOKIE_AGE = 600
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_SAVE_EVERY_REQUEST = True
