@@ -14,6 +14,7 @@ from django.core.mail import send_mail
 from django.conf import settings
 from .forms import StoreForm, ProductForm, ReviewForm, ReviewResponseForm
 from django.views.decorators.http import require_POST
+from .functions.jsonplaceholder import get_posts
 
 
 def home(request):
@@ -717,3 +718,33 @@ def switch_mode(request):
         return redirect("vendor_dashboard")
 
     return redirect("home")
+
+
+def external_posts(request):
+    """
+    Retrieve posts from JSONPlaceholder and display them in a template.
+    """
+
+    # Retrieve the user ID from the URL query string, if supplied.
+    user_id = request.GET.get("user_id")
+
+    # Convert the user ID from a string to an integer when valid.
+    if user_id:
+        try:
+            user_id = int(user_id)
+        except ValueError:
+            user_id = None
+
+    posts = get_posts(user_id=user_id)
+
+    # Package the data so that the HTML template can access it.
+    context = {
+        "posts": posts,
+        "selected_user_id": user_id
+    }
+
+    return render(
+        request,
+        "store/external_posts.html",
+        context
+    )

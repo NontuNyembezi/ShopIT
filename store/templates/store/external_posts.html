@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}External Posts | ShopIT{% endblock %}
+
+{% block content %}
+
+<div class="container">
+
+    <h1>Posts from JSONPlaceholder</h1>
+
+    <!-- Allow users to filter posts by sample user ID -->
+    <form method="GET" action="{% url 'external_posts' %}">
+
+        <label for="user_id">Filter by sample user ID:</label>
+
+        <input
+            type="number"
+            name="user_id"
+            id="user_id"
+            min="1"
+            value="{{ selected_user_id|default:'' }}"
+        >
+
+        <button type="submit">Filter Posts</button>
+
+        <a href="{% url 'external_posts' %}">Show All Posts</a>
+
+    </form>
+
+    <!-- Display the selected filter when one has been supplied -->
+    {% if selected_user_id %}
+        <p>Showing posts for sample user {{ selected_user_id }}</p>
+    {% endif %}
+
+    <!-- Loop through and display the retrieved posts -->
+    {% if posts %}
+
+        {% for post in posts %}
+
+            <div class="card">
+
+                <h3>{{ post.title }}</h3>
+
+                <p>{{ post.body }}</p>
+
+                <small>
+                    Post ID: {{ post.id }} |
+                    Sample User ID: {{ post.user_id }}
+                </small>
+
+            </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <!-- Display a fallback message if no posts are available -->
+        <p>Posts could not be loaded at this time.</p>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

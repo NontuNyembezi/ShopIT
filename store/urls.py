@@ -122,4 +122,11 @@ urlpatterns = [
         views.switch_mode,
         name="switch_mode"
     ),
+
+    # Display posts from JSONPlaceholder API.
+    path(
+        "external-posts/",
+        views.external_posts,
+        name="external_posts"
+    ),
 ]
