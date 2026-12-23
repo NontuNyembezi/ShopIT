@@ -3,13 +3,20 @@ from django.contrib.auth.forms import UserCreationForm
 from .models import User
 from django.contrib.auth.forms import AuthenticationForm
 
-# UserCreationForm will handle the password hashing
 
-
+# UserCreationForm handles password validation and password hashing.
 class RegistrationForm(UserCreationForm):
 
-    email = forms.EmailField(
-        required=True
+    email = forms.EmailField(required=True)
+
+    # Allow users to choose their account type during registration.
+    role = forms.ChoiceField(
+        choices=[
+            ("buyer", "Buyer"),
+            ("vendor", "Vendor"),
+        ],
+        initial="buyer",
+        label="Register as"
     )
 
     class Meta:

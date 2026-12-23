@@ -2,6 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core import mail
 from .models import (
     Store,
     Product,
@@ -10,7 +11,6 @@ from .models import (
     Review,
     ReviewResponse,
 )
-
 
 User = get_user_model()
 
@@ -256,18 +256,27 @@ class StoreAndProductPermissionTests(TestCase):
 class CartAndCheckoutTests(TestCase):
 
     def setUp(self):
+        # Create the buyer who will test the shopping cart and checkout.
         self.customer = User.objects.create_user(
             username="cartbuyer",
             email="cartbuyer@example.com",
             password="SecureTestPassword!482"
         )
 
+        # Create a separate vendor who owns the store and product.
+        self.vendor = User.objects.create_user(
+            username="cartvendor",
+            email="cartvendor@example.com",
+            password="SecureTestPassword!482"
+        )
+
         self.store = Store.objects.create(
-            owner=self.customer,
+            owner=self.vendor,
             name="Test Store",
             description="A store for cart tests."
         )
 
+        # This product belongs to the vendor, not the customer.
         self.product = Product.objects.create(
             store=self.store,
             name="Test Cake",
@@ -399,6 +408,173 @@ class CartAndCheckoutTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
+
+    def test_vendor_cannot_add_own_product_to_cart(self):
+        # Log in as the vendor who owns the product.
+        self.client.force_login(self.vendor)
+
+        response = self.client.post(
+            reverse("add_to_cart", args=[self.product.id])
+        )
+
+        self.assertRedirects(response, reverse("cart_detail"))
+
+        # The vendor's product must not be added to the cart.
+        cart = self.client.session.get("cart", {})
+        self.assertNotIn(str(self.product.id), cart)
+
+    def test_vendor_cannot_update_own_product_quantity(self):
+        self.client.force_login(self.vendor)
+
+        # Simulate an existing cart containing the vendor's product.
+        session = self.client.session
+        session["cart"] = {
+            str(self.product.id): 1
+        }
+        session.save()
+
+        self.client.post(
+            reverse("update_cart", args=[self.product.id]),
+            {"quantity": "3"}
+        )
+
+        # The attempted quantity change must be rejected.
+        cart = self.client.session["cart"]
+        self.assertEqual(cart[str(self.product.id)], 1)
+
+    def test_vendor_own_product_is_removed_from_existing_cart(self):
+        self.client.force_login(self.vendor)
+
+        # Simulate a product added before the buyer became a vendor.
+        session = self.client.session
+        session["cart"] = {
+            str(self.product.id): 2
+        }
+        session.save()
+
+        self.client.get(reverse("cart_detail"))
+
+        # Viewing the cart must remove the vendor's own product.
+        cart = self.client.session["cart"]
+        self.assertNotIn(str(self.product.id), cart)
+
+    def test_vendor_cannot_checkout_own_product(self):
+        self.client.force_login(self.vendor)
+
+        # Simulate an existing cart containing the vendor's product.
+        session = self.client.session
+        session["cart"] = {
+            str(self.product.id): 1
+        }
+        session.save()
+
+        response = self.client.post(reverse("checkout"))
+
+        self.assertRedirects(response, reverse("cart_detail"))
+
+        # No order should be created for the vendor's own product.
+        self.assertFalse(
+            Order.objects.filter(customer=self.vendor).exists()
+        )
+
+        # The prohibited product should be removed from the cart.
+        cart = self.client.session["cart"]
+        self.assertNotIn(str(self.product.id), cart)
+
+    def test_vendor_can_purchase_another_vendors_product(self):
+        self.client.force_login(self.vendor)
+
+        # Create another vendor and a product belonging to their store.
+        other_vendor = User.objects.create_user(
+            username="another_vendor",
+            email="anothervendor@example.com",
+            password="SecureTestPassword!482"
+        )
+
+        other_store = Store.objects.create(
+            owner=other_vendor,
+            name="Another Store",
+            description="Another vendor's store."
+        )
+
+        other_product = Product.objects.create(
+            store=other_store,
+            name="Vanilla Cake",
+            description="A vanilla cake.",
+            price="150.00"
+        )
+
+        # Add the other vendor's product to the cart.
+        session = self.client.session
+        session["cart"] = {
+            str(other_product.id): 1
+        }
+        session.save()
+
+        response = self.client.post(reverse("checkout"))
+
+        # The vendor should be able to complete this purchase.
+        order = Order.objects.get(customer=self.vendor)
+
+        self.assertRedirects(
+            response,
+            reverse("order_success", args=[order.id])
+        )
+
+        self.assertEqual(order.total_amount, 150.00)
+
+        self.assertTrue(
+            OrderItem.objects.filter(
+                order=order,
+                product=other_product
+            ).exists()
+        )
+
+    def test_checkout_sends_itemised_invoice_email(self):
+        """Check that checkout emails the customer an itemised invoice."""
+        self.client.force_login(self.customer)
+
+        # Add two units of the test product to the shopping cart.
+        session = self.client.session
+        session["cart"] = {
+            str(self.product.id): 2
+        }
+        session.save()
+
+        # Complete checkout.
+        response = self.client.post(reverse("checkout"))
+
+        # Retrieve the order created during checkout.
+        order = Order.objects.get(customer=self.customer)
+
+        # Confirm that checkout completed successfully.
+        self.assertRedirects(
+            response,
+            reverse("order_success", args=[order.id])
+        )
+
+        # Confirm that an invoice email was sent to the customer.
+        self.assertEqual(len(mail.outbox), 1)
+
+        email = mail.outbox[0]
+
+        self.assertEqual(
+            email.to,
+            [self.customer.email]
+        )
+
+        # Confirm that the email subject identifies the order.
+        self.assertIn(str(order.id), email.subject)
+        self.assertIn("Invoice", email.subject)
+
+        # Confirm that the invoice contains the itemised purchase details.
+        self.assertIn("Test Cake", email.body)
+        self.assertIn("    2 R", email.body)
+        self.assertIn("125.00", email.body)
+        self.assertIn("250.00", email.body)
+
+        # Confirm that the order total is correct.
+        self.assertEqual(order.total_amount, 250.00)
 
 
 class ReviewAndResponseTests(TestCase):

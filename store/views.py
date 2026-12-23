@@ -81,8 +81,7 @@ def product_detail(request, product_id):
     )
 
 
-# Use POST instead of GET because adding a product to cart
-# changes data, it is not only data retrieval.
+# Add a product to the shopping cart, provided the user does not own it.
 def add_to_cart(request, product_id):
     if request.method == "POST":
         product = get_object_or_404(
@@ -90,6 +89,13 @@ def add_to_cart(request, product_id):
             id=product_id,
             is_active=True
         )
+
+        # Prevent authenticated users from adding their own products.
+        if (
+            request.user.is_authenticated
+            and product.store.owner_id == request.user.id
+        ):
+            return redirect("cart_detail")
 
         cart = Cart(request)
         cart.add(product)
@@ -103,22 +109,32 @@ def cart_detail(request):
     cart_products = []
     total = 0
 
+    # Retrieve active products currently stored in the session cart.
     available_products = Product.objects.filter(
         id__in=cart.cart.keys(),
         is_active=True
     )
+
+    # Vendors must not have their own products available for
+    # purchase in their shopping carts.
+    if request.user.is_authenticated:
+        available_products = available_products.exclude(
+            store__owner=request.user
+        )
 
     available_ids = {
         str(product.id)
         for product in available_products
     }
 
+    # Remove unavailable or self-owned products from the session cart.
     for product_id in list(cart.cart.keys()):
         if product_id not in available_ids:
             del cart.cart[product_id]
 
     cart.save()
 
+    # Calculate the subtotal for each product and the overall cart total.
     for product in available_products:
         quantity = cart.cart[str(product.id)]
 
@@ -148,6 +164,13 @@ def update_cart(request, product_id):
             id=product_id,
             is_active=True
         )
+
+        # Prevent users from changing the quantity of their own products.
+        if (
+            request.user.is_authenticated
+            and product.store.owner_id == request.user.id
+        ):
+            return redirect("cart_detail")
 
         try:
             quantity = int(request.POST.get("quantity"))
@@ -179,6 +202,7 @@ def remove_from_cart(request, product_id):
 def checkout(request):
     cart = Cart(request)
 
+    # Prevent checkout if the shopping cart is empty.
     if not cart.cart:
         return redirect("cart_detail")
 
@@ -186,23 +210,43 @@ def checkout(request):
         order_items = []
         total = 0
 
+        # Lock the selected products while checkout is being processed.
+        # This helps prevent product data changing during the transaction.
         with transaction.atomic():
             products = Product.objects.select_for_update().filter(
                 id__in=cart.cart.keys(),
                 is_active=True
             )
 
+            # Create a dictionary for quickly finding products by ID.
             product_lookup = {
                 str(product.id): product
                 for product in products
             }
 
+            # Identify any products in the cart that belong to the customer.
+            owned_product_ids = [
+                product_id
+                for product_id, product in product_lookup.items()
+                if product.store.owner_id == request.user.id
+            ]
+
+            # Remove self-owned products and stop checkout if any are found.
+            if owned_product_ids:
+                for product_id in owned_product_ids:
+                    del cart.cart[product_id]
+
+                cart.save()
+                return redirect("cart_detail")
+
+            # Validate each cart item and calculate its subtotal.
             for product_id, quantity in cart.cart.items():
                 product = product_lookup.get(product_id)
 
-                if product is None or not isinstance(quantity, int):
-                    return redirect("cart_detail")
+                if product is None:
+                    continue
 
+                # Ensure the requested quantity is valid.
                 if quantity < 1 or quantity > 99:
                     return redirect("cart_detail")
 
@@ -215,14 +259,17 @@ def checkout(request):
                     "subtotal": subtotal
                 })
 
+            # Ensure every cart item was successfully retrieved.
             if len(order_items) != len(cart.cart):
                 return redirect("cart_detail")
 
+            # Create the order using the validated cart total.
             order = Order.objects.create(
                 customer=request.user,
                 total_amount=total
             )
 
+            # Save each purchased product as an OrderItem.
             for item in order_items:
                 OrderItem.objects.create(
                     order=order,
@@ -232,17 +279,49 @@ def checkout(request):
                     quantity=item["quantity"]
                 )
 
+        # Empty the shopping cart after the order has been created.
         cart.cart.clear()
         cart.save()
 
+        # Build an itemised invoice for the customer's order.
+        invoice_lines = [
+            "ShopIT INVOICE",
+            f"Order number: {order.id}",
+            f"Customer: {request.user.get_full_name() or request.user.email}",
+            "",
+            "ORDER DETAILS",
+            "-" * 60,
+            f"{'Product':<25} {'Qty':>5} {'Unit price':>12} {'Subtotal':>12}",
+            "-" * 60,
+        ]
+
+        # Add each purchased product and its pricing information.
+        for item in order.items.all():
+            subtotal = item.subtotal
+
+            invoice_lines.append(
+                f"{item.product_name:<25} "
+                f"{item.quantity:>5} "
+                f"R{item.unit_price:>10.2f} "
+                f"R{subtotal:>10.2f}"
+            )
+
+        # Add the order total and closing message.
+        invoice_lines.extend([
+            "-" * 60,
+            f"TOTAL: R{order.total_amount:.2f}",
+            "",
+            "Thank you for shopping with ShopIT!",
+            "Your order has been received."
+        ])
+
+        # Send the completed invoice to the customer's email address.
         send_mail(
-            subject=f"ShopIT Order Confirmation #{order.id}",
+            subject=f"ShopIT Invoice #{order.id}",
             message=(
-                f"Hello {request.user.first_name},\n\n"
-                f"Thank you for your order on ShopIT.\n"
-                f"Your order number is {order.id}.\n"
-                f"Your order total is R{order.total_amount}.\n\n"
-                "We have received your order."
+                f"Hello {request.user.first_name or 'Customer'},\n\n"
+                "Thank you for your order. Please find your invoice below.\n\n"
+                + "\n".join(invoice_lines)
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[request.user.email],
@@ -251,6 +330,7 @@ def checkout(request):
 
         return redirect("order_success", order_id=order.id)
 
+    # Prepare cart items and their total for the checkout page.
     checkout_items = []
     checkout_total = 0
 
@@ -270,6 +350,7 @@ def checkout(request):
                 "subtotal": subtotal
             })
 
+    # Redirect if any cart products are no longer available.
     if len(checkout_items) != len(cart.cart):
         return redirect("cart_detail")
 
