@@ -1,3 +1,5 @@
+"""Tests for store permissions, shopping cart, checkout, and reviews."""
+
 from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
@@ -16,8 +18,12 @@ User = get_user_model()
 
 
 class StoreAndProductPermissionTests(TestCase):
+    """Test vendor permissions for managing stores and products."""
 
     def setUp(self):
+        """Create vendors, a buyer, stores, and products for permission
+        tests."""
+
         # Create two separate vendors.
         self.vendor = User.objects.create_user(
             username="vendor1",
@@ -76,6 +82,8 @@ class StoreAndProductPermissionTests(TestCase):
         )
 
     def test_buyer_cannot_access_vendor_dashboard(self):
+        """Check that buyers are redirected away from the vendor dashboard."""
+
         self.client.force_login(self.buyer)
 
         response = self.client.get(
@@ -85,6 +93,8 @@ class StoreAndProductPermissionTests(TestCase):
         self.assertRedirects(response, reverse("home"))
 
     def test_vendor_dashboard_only_shows_own_stores(self):
+        """Check that vendors only see their own stores on the dashboard."""
+
         self.client.force_login(self.vendor)
 
         response = self.client.get(
@@ -96,6 +106,8 @@ class StoreAndProductPermissionTests(TestCase):
         self.assertNotContains(response, "Vendor Two Store")
 
     def test_vendor_can_create_store(self):
+        """Check that a vendor can create a store under their ownership."""
+
         self.client.force_login(self.vendor)
 
         response = self.client.post(
@@ -116,6 +128,8 @@ class StoreAndProductPermissionTests(TestCase):
         self.assertEqual(new_store.owner, self.vendor)
 
     def test_buyer_cannot_create_store(self):
+        """Check that buyers cannot create stores."""
+
         self.client.force_login(self.buyer)
 
         response = self.client.post(
@@ -133,6 +147,8 @@ class StoreAndProductPermissionTests(TestCase):
         )
 
     def test_vendor_can_edit_own_store(self):
+        """Check that a vendor can edit a store they own."""
+
         self.client.force_login(self.vendor)
 
         response = self.client.post(
@@ -153,6 +169,8 @@ class StoreAndProductPermissionTests(TestCase):
         self.assertEqual(self.store.name, "Updated Store Name")
 
     def test_vendor_cannot_edit_another_vendors_store(self):
+        """Check that vendors cannot edit stores owned by other vendors."""
+
         self.client.force_login(self.vendor)
 
         response = self.client.post(
@@ -173,6 +191,8 @@ class StoreAndProductPermissionTests(TestCase):
         )
 
     def test_vendor_can_create_product_in_own_store(self):
+        """Check that a vendor can add a product to their own store."""
+
         self.client.force_login(self.vendor)
 
         response = self.client.post(
@@ -195,6 +215,8 @@ class StoreAndProductPermissionTests(TestCase):
         self.assertEqual(new_product.store, self.store)
 
     def test_vendor_cannot_create_product_in_another_vendors_store(self):
+        """Check that vendors cannot add products to another vendor's store."""
+
         self.client.force_login(self.vendor)
 
         response = self.client.post(
@@ -216,6 +238,8 @@ class StoreAndProductPermissionTests(TestCase):
         )
 
     def test_vendor_cannot_edit_another_vendors_product(self):
+        """Check that vendors cannot edit products owned by another vendor."""
+
         self.client.force_login(self.vendor)
 
         response = self.client.post(
@@ -238,6 +262,9 @@ class StoreAndProductPermissionTests(TestCase):
         )
 
     def test_vendor_cannot_delete_another_vendors_product(self):
+        """Check that vendors cannot delete products owned by another
+        vendor."""
+
         self.client.force_login(self.vendor)
 
         response = self.client.post(
@@ -254,8 +281,11 @@ class StoreAndProductPermissionTests(TestCase):
 
 
 class CartAndCheckoutTests(TestCase):
+    """Test shopping cart operations and the checkout process."""
 
     def setUp(self):
+        """Create a customer, vendor, store, and product for cart tests."""
+
         # Create the buyer who will test the shopping cart and checkout.
         self.customer = User.objects.create_user(
             username="cartbuyer",
@@ -285,6 +315,8 @@ class CartAndCheckoutTests(TestCase):
         )
 
     def test_customer_can_add_product_to_cart(self):
+        """Check that a customer can add a product to their cart."""
+
         response = self.client.post(
             reverse("add_to_cart", args=[self.product.id])
         )
@@ -296,6 +328,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertEqual(cart[str(self.product.id)], 1)
 
     def test_adding_product_twice_increases_quantity(self):
+        """Check that adding the same product twice increases its quantity."""
+
         self.client.post(
             reverse("add_to_cart", args=[self.product.id])
         )
@@ -309,6 +343,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertEqual(cart[str(self.product.id)], 2)
 
     def test_customer_can_update_cart_quantity(self):
+        """Check that a customer can change a product's cart quantity."""
+
         self.client.post(
             reverse("add_to_cart", args=[self.product.id])
         )
@@ -325,6 +361,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertEqual(cart[str(self.product.id)], 3)
 
     def test_invalid_quantity_does_not_update_cart(self):
+        """Check that an invalid quantity leaves the cart unchanged."""
+
         self.client.post(
             reverse("add_to_cart", args=[self.product.id])
         )
@@ -339,6 +377,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertEqual(cart[str(self.product.id)], 1)
 
     def test_customer_can_remove_product_from_cart(self):
+        """Check that a customer can remove a product from their cart."""
+
         self.client.post(
             reverse("add_to_cart", args=[self.product.id])
         )
@@ -354,6 +394,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertNotIn(str(self.product.id), cart)
 
     def test_checkout_creates_order_and_order_item(self):
+        """Check that checkout creates an order with the correct order item."""
+
         self.client.force_login(self.customer)
 
         session = self.client.session
@@ -383,6 +425,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertEqual(order_item.subtotal, 250.00)
 
     def test_successful_checkout_clears_cart(self):
+        """Check that a successful checkout empties the shopping cart."""
+
         self.client.force_login(self.customer)
 
         session = self.client.session
@@ -398,6 +442,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertEqual(cart, {})
 
     def test_unauthenticated_customer_cannot_checkout(self):
+        """Check that checkout requires the customer to be logged in."""
+
         session = self.client.session
         session["cart"] = {
             str(self.product.id): 1
@@ -410,6 +456,7 @@ class CartAndCheckoutTests(TestCase):
         self.assertIn(reverse("login"), response.url)
 
     def test_vendor_cannot_add_own_product_to_cart(self):
+        """Check that a vendor cannot add their own product to their cart."""
         # Log in as the vendor who owns the product.
         self.client.force_login(self.vendor)
 
@@ -424,6 +471,9 @@ class CartAndCheckoutTests(TestCase):
         self.assertNotIn(str(self.product.id), cart)
 
     def test_vendor_cannot_update_own_product_quantity(self):
+        """Check that a vendor cannot change the cart quantity of their
+        own product."""
+
         self.client.force_login(self.vendor)
 
         # Simulate an existing cart containing the vendor's product.
@@ -443,6 +493,9 @@ class CartAndCheckoutTests(TestCase):
         self.assertEqual(cart[str(self.product.id)], 1)
 
     def test_vendor_own_product_is_removed_from_existing_cart(self):
+        """Check that a vendor's own product is removed from their
+        existing cart."""
+
         self.client.force_login(self.vendor)
 
         # Simulate a product added before the buyer became a vendor.
@@ -459,6 +512,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertNotIn(str(self.product.id), cart)
 
     def test_vendor_cannot_checkout_own_product(self):
+        """Check that a vendor cannot purchase their own product."""
+
         self.client.force_login(self.vendor)
 
         # Simulate an existing cart containing the vendor's product.
@@ -482,6 +537,8 @@ class CartAndCheckoutTests(TestCase):
         self.assertNotIn(str(self.product.id), cart)
 
     def test_vendor_can_purchase_another_vendors_product(self):
+        """Check that a vendor can purchase a product from another vendor."""
+
         self.client.force_login(self.vendor)
 
         # Create another vendor and a product belonging to their store.
@@ -532,6 +589,7 @@ class CartAndCheckoutTests(TestCase):
 
     def test_checkout_sends_itemised_invoice_email(self):
         """Check that checkout emails the customer an itemised invoice."""
+
         self.client.force_login(self.customer)
 
         # Add two units of the test product to the shopping cart.
@@ -578,8 +636,11 @@ class CartAndCheckoutTests(TestCase):
 
 
 class ReviewAndResponseTests(TestCase):
+    """Test customer reviews and vendor responses."""
 
     def setUp(self):
+        """Create buyers, vendors, stores, and products for review tests."""
+
         self.buyer = User.objects.create_user(
             username="reviewbuyer",
             email="reviewbuyer@example.com",
@@ -632,6 +693,8 @@ class ReviewAndResponseTests(TestCase):
         )
 
     def test_customer_can_submit_review(self):
+        """Check that a customer can submit a review for a product."""
+
         self.client.force_login(self.buyer)
 
         response = self.client.post(
@@ -657,6 +720,8 @@ class ReviewAndResponseTests(TestCase):
         self.assertFalse(review.is_verified)
 
     def test_review_is_verified_after_completed_purchase(self):
+        """Check that a review is verified after a completed purchase."""
+
         order = Order.objects.create(
             customer=self.buyer,
             status=Order.Status.COMPLETED,
@@ -689,6 +754,9 @@ class ReviewAndResponseTests(TestCase):
         self.assertTrue(review.is_verified)
 
     def test_customer_cannot_set_verified_status_manually(self):
+        """Check that customers cannot manually mark their reviews as
+        verified."""
+
         self.client.force_login(self.buyer)
 
         self.client.post(
@@ -708,6 +776,8 @@ class ReviewAndResponseTests(TestCase):
         self.assertFalse(review.is_verified)
 
     def test_vendor_can_respond_to_own_product_review(self):
+        """Check that a vendor can respond to a review of their own product."""
+
         review = Review.objects.create(
             customer=self.buyer,
             product=self.product,
@@ -738,6 +808,8 @@ class ReviewAndResponseTests(TestCase):
         )
 
     def test_vendor_cannot_respond_to_another_vendors_review(self):
+        """Check that vendors cannot respond to another vendor's review."""
+
         review = Review.objects.create(
             customer=self.buyer,
             product=self.other_product,
@@ -761,6 +833,8 @@ class ReviewAndResponseTests(TestCase):
         )
 
     def test_buyer_cannot_respond_to_review(self):
+        """Check that buyers cannot respond to customer reviews."""
+
         review = Review.objects.create(
             customer=self.buyer,
             product=self.product,
@@ -784,6 +858,8 @@ class ReviewAndResponseTests(TestCase):
         )
 
     def test_vendor_can_update_existing_response(self):
+        """Check that a vendor can update their existing review response."""
+
         review = Review.objects.create(
             customer=self.buyer,
             product=self.product,

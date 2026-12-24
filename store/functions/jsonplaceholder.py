@@ -1,16 +1,27 @@
+"""Provide helper functions for retrieving sample data from JSONPlaceholder."""
+
 import requests
 
 
 def get_posts(user_id=None):
-    """
-    Retrieve sample posts from the JSONPlaceholder /posts endpoint.
+    """Retrieve sample posts from the JSONPlaceholder /posts endpoint.
+
+    Sends a GET request to the external API and extracts the post ID, title,
+    body and user ID from each returned record. Results can optionally be
+    filtered by a specific user ID.
 
     Args:
-        user_id (int, optional): Filter posts by a specific sample user ID.
+        user_id (int, optional): The ID of the sample user whose posts
+            should be retrieved. If omitted, posts from all users are returned.
 
     Returns:
-        list: A list of simplified post dictionaries. Returns an empty list
-        if the request fails.
+        list[dict]: A list of dictionaries containing the ID, title, body
+            and user ID of each post. Returns an empty list if the request
+            fails.
+
+    Raises:
+        No exceptions are raised by this function for HTTP request failures.
+        Requests-related exceptions are caught and an empty list is returned.
     """
 
     # Store the external API endpoint.
@@ -24,7 +35,7 @@ def get_posts(user_id=None):
         params["userId"] = user_id
 
     try:
-        # Send a HTTP GET request to the external REST API.
+        # Send an HTTP GET request to the external REST API.
         response = requests.get(
             url,
             params=params,
@@ -34,7 +45,7 @@ def get_posts(user_id=None):
         # Raise an exception if the API returns an unsuccessful status code.
         response.raise_for_status()
 
-        # Convert JSON response into Python data.
+        # Convert the JSON response into Python data.
         data = response.json()
         posts = []
 
@@ -49,8 +60,8 @@ def get_posts(user_id=None):
 
         return posts
 
-    # Print the error, return an empty list.
-    # display a fallback message.
+    # Print the error and return an empty list so the view can display
+    # its fallback message.
     except requests.RequestException as error:
         print(f"Unable to retrieve posts: {error}")
         return []

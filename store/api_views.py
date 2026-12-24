@@ -1,3 +1,5 @@
+"""Handle API requests for stores, products and vendor reviews."""
+
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import (
     api_view,
@@ -16,10 +18,24 @@ from .serializers import StoreSerializer, ProductSerializer, ReviewSerializer
 from django.contrib.auth import get_user_model
 
 
-# Allow an authenticated vendor to create a new store
+# Allow an authenticated vendor to create a new store.
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def api_create_store(request):
+    """Create a store belonging to the authenticated vendor.
+
+    Accepts store details through a POST request. The authenticated user
+    must belong to the Vendors group. The user is automatically assigned
+    as the store owner.
+
+    Args:
+        request (Request): The API request containing the submitted store data
+            and the authenticated user's information.
+
+    Returns:
+        Response: The created store with HTTP 201, validation errors with
+            HTTP 400, or an access-denied response with HTTP 403.
+    """
 
     # Check whether the authenticated user is a vendor.
     if not request.user.groups.filter(name="Vendors").exists():
@@ -51,6 +67,24 @@ def api_create_store(request):
 @permission_classes([IsAuthenticatedOrReadOnly])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def api_store_products(request, store_id):
+    """Retrieve products from a store or add a product to that store.
+
+    GET requests return active products and are available to all users.
+    POST requests require an authenticated vendor who owns the requested
+    store. Product data is validated before the product is saved.
+
+    Args:
+        request (Request): The API request containing the HTTP method,
+            authenticated user and submitted product data, if applicable.
+        store_id (int): The ID of the store whose products are requested
+            or to which a product will be added.
+
+    Returns:
+        Response: Product data with HTTP 200 for successful retrieval,
+            or the created product with HTTP 201. Invalid data returns
+            HTTP 400, unauthorised modifications return HTTP 403, and
+            a store that does not exist returns HTTP 404.
+    """
 
     # Retrieve the requested store.
     # Return 404 if the store does not exist.
@@ -108,6 +142,20 @@ def api_store_products(request, store_id):
 
 @api_view(['GET'])
 def api_vendor_stores(request, vendor_id):
+    """Retrieve all stores belonging to a specified vendor.
+
+    The requested user must exist and belong to the Vendors group.
+    This endpoint allows users to retrieve the stores associated with
+    a vendor.
+
+    Args:
+        request (Request): The API GET request.
+        vendor_id (int): The ID of the vendor whose stores are requested.
+
+    Returns:
+        Response: The vendor's stores with HTTP 200, or HTTP 404 if the
+            specified user does not exist or is not a vendor.
+    """
 
     # Retrieve the requested user, but only if they belong to the Vendors
     # group. Return 404 if the user does not exist or is not a vendor.
@@ -130,6 +178,20 @@ def api_vendor_stores(request, vendor_id):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_vendor_reviews(request):
+    """Retrieve reviews for products belonging to the authenticated vendor.
+
+    Only authenticated users in the Vendors group can access this endpoint.
+    The returned reviews are restricted to products in stores owned by
+    the requesting vendor. Associated vendor responses are included.
+
+    Args:
+        request (Request): The API GET request containing the authenticated
+            vendor's user information.
+
+    Returns:
+        Response: The vendor's product reviews with HTTP 200, or an
+            access-denied response with HTTP 403 if the user is not a vendor.
+    """
 
     # Check whether the authenticated user belongs to the Vendors group.
     if not request.user.groups.filter(name="Vendors").exists():

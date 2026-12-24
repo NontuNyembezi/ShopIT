@@ -1,3 +1,5 @@
+"""Tests for ShopIT's store, product, and vendor review API endpoints."""
+
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -15,8 +17,12 @@ User = get_user_model()
 
 
 class StoreAPITests(APITestCase):
+    """Test API authentication, permissions, retrieval, and product
+    creation."""
 
     def setUp(self):
+        """Create vendors, a buyer, stores, and products for API tests."""
+
         # Create two users who will act as vendors.
         self.vendor = User.objects.create_user(
             username="apivendor1",
@@ -74,6 +80,9 @@ class StoreAPITests(APITestCase):
         )
 
     def test_unauthenticated_user_cannot_create_store(self):
+        """Check that unauthenticated users cannot create stores through
+        the API."""
+
         # No user is authenticated for this request.
         response = self.client.post(
             reverse("api_create_store"),
@@ -96,6 +105,9 @@ class StoreAPITests(APITestCase):
         )
 
     def test_buyer_cannot_create_store(self):
+        """Check that authenticated buyers cannot create stores through
+        the API."""
+
         # Authenticate as a buyer.
         self.client.force_authenticate(user=self.buyer)
 
@@ -119,6 +131,9 @@ class StoreAPITests(APITestCase):
         )
 
     def test_vendor_can_create_store(self):
+        """Check that an authenticated vendor can create a store through
+        the API."""
+
         # Authenticate as a vendor.
         self.client.force_authenticate(user=self.vendor)
 
@@ -145,6 +160,9 @@ class StoreAPITests(APITestCase):
         self.assertEqual(new_store.owner, self.vendor)
 
     def test_unauthenticated_user_cannot_create_product(self):
+        """Check that unauthenticated users cannot create products through
+        the API."""
+
         # Attempt to add a product without authenticating.
         response = self.client.post(
             reverse("api_store_products", args=[self.store.id]),
@@ -169,6 +187,9 @@ class StoreAPITests(APITestCase):
         )
 
     def test_buyer_cannot_create_product(self):
+        """Check that authenticated buyers cannot create products
+        through the API."""
+
         # Authenticate as a buyer.
         self.client.force_authenticate(user=self.buyer)
 
@@ -193,6 +214,9 @@ class StoreAPITests(APITestCase):
         )
 
     def test_vendor_can_create_product_in_own_store(self):
+        """Check that a vendor can create a product in their own store
+        through the API."""
+
         # Authenticate as the vendor who owns the store.
         self.client.force_authenticate(user=self.vendor)
 
@@ -217,6 +241,9 @@ class StoreAPITests(APITestCase):
         self.assertEqual(new_product.store, self.store)
 
     def test_vendor_cannot_create_product_in_another_vendors_store(self):
+        """Check that a vendor cannot add products to another vendor's
+        store."""
+
         # Authenticate as the first vendor.
         self.client.force_authenticate(user=self.vendor)
 
@@ -245,6 +272,9 @@ class StoreAPITests(APITestCase):
         )
 
     def test_public_user_can_retrieve_vendor_stores(self):
+        """Check that public users can retrieve stores belonging to a
+        specific vendor."""
+
         # Retrieve the first vendor's stores without authentication.
         response = self.client.get(
             reverse("api_vendor_stores", args=[self.vendor.id])
@@ -266,6 +296,9 @@ class StoreAPITests(APITestCase):
         self.assertNotIn("API Vendor Two Store", store_names)
 
     def test_public_user_can_retrieve_products_in_store(self):
+        """Check that public users can retrieve products belonging to a
+        store."""
+
         # Retrieve products without authenticating.
         response = self.client.get(
             reverse("api_store_products", args=[self.store.id])
@@ -287,6 +320,9 @@ class StoreAPITests(APITestCase):
         self.assertNotIn("Other API Test Product", product_names)
 
     def test_inactive_products_are_not_returned(self):
+        """Check that inactive products are excluded from the public
+        API response."""
+
         # Mark the existing product as inactive.
         self.product.is_active = False
         self.product.save()
@@ -309,6 +345,8 @@ class StoreAPITests(APITestCase):
         self.assertNotIn("API Test Product", product_names)
 
     def test_unauthenticated_user_cannot_retrieve_vendor_reviews(self):
+        """Check that unauthenticated users cannot retrieve vendor reviews."""
+
         # Attempt to retrieve vendor reviews without logging in.
         response = self.client.get(
             reverse("api_vendor_reviews")
@@ -321,6 +359,8 @@ class StoreAPITests(APITestCase):
         )
 
     def test_buyer_cannot_retrieve_vendor_reviews(self):
+        """Check that authenticated buyers cannot retrieve vendor reviews."""
+
         # Authenticate as a buyer.
         self.client.force_authenticate(user=self.buyer)
 
@@ -335,6 +375,8 @@ class StoreAPITests(APITestCase):
         )
 
     def test_vendor_can_only_retrieve_reviews_for_own_products(self):
+        """Check that vendors only retrieve reviews for their own products."""
+
         # Create a review for the first vendor's product.
         own_review = Review.objects.create(
             customer=self.buyer,
@@ -375,6 +417,8 @@ class StoreAPITests(APITestCase):
         self.assertNotIn(other_review.id, review_ids)
 
     def test_vendor_review_response_is_included_in_api_data(self):
+        """Check that the API includes a vendor's response with its review."""
+
         # Create a review for the vendor's product.
         review = Review.objects.create(
             customer=self.buyer,
@@ -416,6 +460,7 @@ class StoreAPITests(APITestCase):
 
     @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
     def test_vendor_can_upload_product_image(self):
+        """Check that vendors can upload an image when creating a product."""
 
         # Create a temporary image in memory.
         image_buffer = BytesIO()
@@ -465,6 +510,8 @@ class StoreAPITests(APITestCase):
         self.assertTrue(product.image.name.startswith("products/"))
 
     def test_vendor_cannot_create_product_without_required_fields(self):
+        """Check that the API rejects products missing required information."""
+
         # Authenticate as the vendor who owns the store.
         self.client.force_authenticate(user=self.vendor)
 
@@ -492,6 +539,8 @@ class StoreAPITests(APITestCase):
         )
 
     def test_vendor_cannot_create_product_with_invalid_price(self):
+        """Check that the API rejects products with a negative price."""
+
         # Authenticate as the vendor.
         self.client.force_authenticate(user=self.vendor)
 

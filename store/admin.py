@@ -1,3 +1,5 @@
+"""Configure the store, product, order and review admin interfaces."""
+
 from django.contrib import admin
 from .models import (
     Store,
@@ -10,16 +12,24 @@ from .models import (
 
 
 class ProductInline(admin.TabularInline):
+    """Display products within their associated store in the admin
+    interface."""
+
     model = Product
     extra = 0
 
 
 class OrderItemInline(admin.TabularInline):
+    """Display order items within their associated order in the admin
+    interface."""
+
     model = OrderItem
     extra = 0
 
 
 class ReviewResponseInline(admin.StackedInline):
+    """Display a vendor's response within the associated review."""
+
     model = ReviewResponse
     extra = 0
     max_num = 1
@@ -27,15 +37,26 @@ class ReviewResponseInline(admin.StackedInline):
 
 @admin.register(Store)
 class StoreAdmin(admin.ModelAdmin):
+    """Configure how administrators view and manage stores.
+
+    Displays store names, owners and creation dates, and allows administrators
+    to search stores by name or the owner's email address.
+    """
+
     list_display = ("name", "owner", "created_at")
     search_fields = ("name", "owner__email")
-    # If admin opens a store, its products will also display.
-    # If admin opens a review, the vendor response will also display.
+
+    # Display the store's products when an administrator opens a store.
     inlines = [ProductInline]
 
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
+    """Configure how administrators view and manage products.
+
+    Provides product information, availability filters and search fields.
+    """
+
     list_display = ("name", "store", "price", "is_active")
     list_filter = ("is_active", "store")
     search_fields = ("name", "store__name")
@@ -43,6 +64,12 @@ class ProductAdmin(admin.ModelAdmin):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
+    """Configure how administrators view and manage customer orders.
+
+    Displays order details, provides status and date filters, and includes
+    the individual order items within each order.
+    """
+
     list_display = (
         "id",
         "customer",
@@ -57,6 +84,12 @@ class OrderAdmin(admin.ModelAdmin):
 
 @admin.register(Review)
 class ReviewAdmin(admin.ModelAdmin):
+    """Configure how administrators view and manage customer reviews.
+
+    Displays review details, provides rating and verification filters,
+    and includes the vendor's response within the associated review.
+    """
+
     list_display = (
         "product",
         "customer",
